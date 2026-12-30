@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a0f24" />
+  <title>¿Me das cera?</title>
+  <style>
+    :root {
+      --fondo: #1a0f24;
+      --terciopelo: #3a1748;
+      --terciopelo-claro: #5b2470;
+      --oro: #d4a64a;
+      --oro-claro: #f2d48a;
+      --cera: #f3e6c8;
+      --texto: #f6eedd;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; height: 100%; background: var(--fondo); color: var(--texto);
+      font-family: Georgia, "Times New Roman", serif; overflow: hidden;
+      overscroll-behavior: none; touch-action: none; user-select: none;
+    }
+    #app { position: fixed; inset: 0; display: flex; flex-direction: column;
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+
+    /* ---------- Cabecera (terciopelo y filete de oro) ---------- */
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 8px 16px 9px;
+      background: repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 2px, transparent 2px 6px),
+                  linear-gradient(180deg, #34163f, #1f0f2a);
+      border-bottom: 2px solid var(--oro); box-shadow: 0 2px 0 rgba(0,0,0,.4); position: relative; z-index: 2; }
+    .marcador { display: flex; flex-direction: column; line-height: 1.1; min-width: 74px; }
+    .marcador small { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--oro-claro); }
+    .marcador b { font-size: 28px; font-variant-numeric: tabular-nums; color: var(--cera); text-shadow: 0 2px 0 rgba(0,0,0,.45); }
+    .fallos { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .fallos small { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--oro-claro); }
+    #vidas { display: flex; gap: 8px; align-items: flex-end; height: 22px; }
+    #vidas i { position: relative; width: 16px; height: 16px; border-radius: 0 50% 50% 50%; transform: rotate(45deg);
+      background: radial-gradient(circle at 35% 35%, #fff6d8 0 18%, var(--oro-claro) 55%, var(--oro) 100%);
+      border: 1.5px solid #8a6420; margin-bottom: 3px; }
+    #vidas i.perdida { border-radius: 50%; transform: translateY(6px) scale(1.5, .38); border-color: #2a1838;
+      background: #4a3355; }
+    /* solo la última gota perdida se derrite con animación */
+    #vidas i.perdida:has(+ :not(.perdida)) { animation: derrite .55s ease-out both; }
+    @keyframes derrite {
+      0%   { border-radius: 0 50% 50% 50%; transform: rotate(45deg) scale(1.15); background: #fff6d8; border-color: #8a6420; }
+      45%  { border-radius: 30% 50% 50% 50%; transform: translateY(2px) rotate(20deg) scale(1.05, .9); }
+      100% { border-radius: 50%; transform: translateY(6px) scale(1.5, .38); background: #4a3355; border-color: #2a1838; }
+    }
+
+    #lienzo { flex: 1; position: relative; }
+    #juego { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+    /* ---------- Capas de inicio y fin: se ve la escena detrás, sin backdrop-filter ---------- */
+    .capa { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(14, 6, 20, .55); padding: 12px; }
+    .capa.visible { display: flex; }
+    #capaInicio { align-items: flex-end; padding-bottom: 20px; }
+
+    .tarjeta { width: min(340px, 100%); max-height: 100%; overflow: hidden; text-align: center;
+      background: repeating-linear-gradient(90deg, rgba(255,255,255,.028) 0 2px, transparent 2px 6px),
+                  radial-gradient(120% 80% at 50% 0%, var(--terciopelo-claro) 0%, var(--terciopelo) 45%, #24102f 100%);
+      border: 2px solid var(--oro); border-radius: 18px; padding: 18px 20px 20px;
+      box-shadow: 0 0 0 3px #24102f, 0 0 0 5px rgba(212,166,74,.6), 0 20px 40px rgba(0,0,0,.55); }
+    .tarjeta h1 { margin: 0; font-size: 32px; color: var(--oro-claro); letter-spacing: .03em;
+      text-shadow: 0 2px 0 rgba(0,0,0,.5); line-height: 1.1; }
+    .filete { height: 10px; margin: 8px auto 6px; width: 70%;
+      background: linear-gradient(90deg, transparent, var(--oro) 20%, var(--oro) 80%, transparent) center / 100% 1.5px no-repeat; position: relative; }
+    .filete::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px;
+      background: var(--oro-claro); transform: rotate(45deg); border: 1px solid #8a6420; }
+    .cirio-icono { display: block; margin: 0 auto 4px; width: 26px; height: 44px; }
+    .tarjeta p { margin: 8px 0; font-size: 15px; line-height: 1.4; }
+
+    /* tarjeta de fin: la bola es el trofeo */
+    .cojin { width: 100%; margin: 8px 0 4px; padding: 6px 0 4px; border-radius: 16px;
+      background: radial-gradient(70% 70% at 50% 45%, rgba(242,212,138,.28), rgba(36,16,47,0) 70%),
+                  linear-gradient(180deg, rgba(0,0,0,.18), rgba(0,0,0,.34));
+      border: 1px solid rgba(212,166,74,.55); }
+    #cvFin { width: 200px; height: 200px; display: block; margin: 0 auto; }
+    #finBola { font-size: 14px; color: #e9dcc0; margin: 6px 0 4px; line-height: 1.35; }
+    .etiqueta { margin: 2px 0 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--oro-claro); }
+    .tarjeta .grande { font-size: 46px; line-height: 1.05; font-weight: bold; color: var(--oro-claro);
+      font-variant-numeric: tabular-nums; text-shadow: 0 3px 0 rgba(0,0,0,.5); }
+    #finMejor { display: inline-block; margin: 6px 0 2px; padding: 5px 14px; font-size: 14px; font-weight: bold; color: #2a1405;
+      background: linear-gradient(180deg, var(--oro-claro), var(--oro)); border-radius: 999px; border: 1px solid #8a6420; }
+
+    button { font: inherit; font-size: 18px; font-weight: bold; color: #2a1405;
+      background: linear-gradient(180deg, #fbe6ae 0%, var(--oro-claro) 35%, var(--oro) 100%);
+      border: 1.5px solid #8a6420; border-radius: 999px; padding: 13px 28px; min-width: 200px; min-height: 48px; margin-top: 8px;
+      box-shadow: 0 4px 0 #8a6420, inset 0 1.5px 0 rgba(255,255,255,.65); }
+    button:active { transform: translateY(2px); box-shadow: 0 2px 0 #8a6420, inset 0 1.5px 0 rgba(255,255,255,.65); }
+
+    /* M6 (marcado básico; el acabado fino es de director-arte) */
+    .selector { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; margin: 10px 0 0; font-size: 14px;
+      color: var(--oro-claro); letter-spacing: .04em; padding: 6px 10px; border-radius: 14px;
+      background: rgba(0,0,0,.22); border: 1px solid rgba(212,166,74,.45); }
+    .selector select { font: inherit; font-size: 15px; font-weight: bold; color: var(--cera); border: 1.5px solid var(--oro);
+      border-radius: 10px; padding: 8px 28px 8px 10px; min-height: 44px; flex: 1 1 100%; max-width: 100%; text-align: center;
+      appearance: none; -webkit-appearance: none;
+      background: linear-gradient(45deg, transparent 50%, var(--oro-claro) 50%) right 14px center / 6px 6px no-repeat,
+                  linear-gradient(180deg, #3a1748, #24102f); }
+    .selector select option { background: #24102f; color: var(--texto); }
+    .sello { position: relative; display: inline-block; margin: 6px 0 0; padding: 7px 20px; font-size: 18px; font-weight: bold; color: #2a1405;
+      background: linear-gradient(115deg, #fbe6ae 0%, var(--oro-claro) 30%, #fff3c4 48%, var(--oro) 70%, #b98a2e 100%);
+      border: 1.5px solid #8a6420; border-radius: 999px; letter-spacing: .02em; text-shadow: 0 1px 0 rgba(255,255,255,.6);
+      box-shadow: 0 0 0 3px rgba(212,166,74,.4), 0 0 0 5px rgba(212,166,74,.15), 0 3px 0 #8a6420, inset 0 1.5px 0 rgba(255,255,255,.8);
+      animation: sello-entra .5s cubic-bezier(.2,1.6,.4,1) both; }
+    .sello::before, .sello::after { content: "\2726"; position: absolute; top: 50%; margin-top: -9px; font-size: 14px; color: var(--oro-claro); text-shadow: 0 1px 0 rgba(0,0,0,.5); }
+    .sello::before { left: -22px; } .sello::after { right: -22px; }
+    @keyframes sello-entra { 0% { transform: scale(.4) rotate(-8deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+    .sello[hidden] { display: none; }
+    #capaSemana .tarjeta h1 { font-size: 26px; }
+    #capaSemana .cojin { border-color: var(--oro); box-shadow: inset 0 0 18px rgba(0,0,0,.45); }
+    #semanaTexto { font-size: 14px; color: #e9dcc0; }
+    #cvSemana { width: 200px; height: 200px; display: block; margin: 0 auto; }
+    button.secundario { background: transparent; color: var(--oro-claro); box-shadow: none; border: 1.5px solid var(--oro); font-size: 15px; min-height: 44px; }
+
+    @media (max-height: 640px) {
+      #cvFin { width: 176px; height: 176px; }
+      .tarjeta { padding: 12px 18px 14px; }
+      .tarjeta .grande { font-size: 38px; }
+      .tarjeta p { margin: 5px 0; }
+    }
+
+    /* aviso: arriba, a plena opacidad y con contorno */
+    #aviso { position: absolute; left: 50%; top: 40%; /* (2026-12-30) bajado: en el 14% tapaba la boca del cirio y el remate de la cruz de guía */ transform: translateX(-50%) scale(.9); pointer-events: none; z-index: 3;
+      background: linear-gradient(180deg, var(--oro-claro), var(--oro)); color: #2a1405; font-weight: bold;
+      padding: 10px 20px; border-radius: 999px; border: 2px solid #8a6420; box-shadow: 0 4px 0 #8a6420, 0 8px 18px rgba(0,0,0,.45);
+      opacity: 0; transition: opacity .08s, transform .12s; white-space: nowrap; font-size: 17px; }
+    #aviso.visible { opacity: 1; transform: translateX(-50%) scale(1); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="marcador"><small>Puntos</small><b id="puntos">0</b></div>
+      <div class="fallos"><small>Gotas al suelo</small><div id="vidas"></div></div>
+      <div class="marcador" style="text-align:right"><small>Mejor hoy</small><b id="mejor">0</b></div>
+    </header>
+    <div id="lienzo">
+      <canvas id="juego"></canvas>
+      <div id="aviso"></div>
+      <div class="capa visible" id="capaInicio">
+        <div class="tarjeta">
+          <svg class="cirio-icono" viewBox="0 0 26 44" aria-hidden="true">
+            <path d="M13 1 C18 8 19 12 13 18 C7 12 8 8 13 1Z" fill="#ffb85a"/>
+            <path d="M13 7 C16 11 16 13 13 17 C10 13 10 11 13 7Z" fill="#fff3c4"/>
+            <rect x="8" y="19" width="10" height="24" rx="2" fill="#f3e6c8"/>
+            <rect x="8" y="19" width="3.5" height="24" rx="1.5" fill="#fff8e6"/>
+            <path d="M16.5 19 v9 a1.4 1.4 0 0 0 2.8 0 v-9z" fill="#f3e6c8"/>
+          </svg>
+          <h1>¿Me das cera?</h1>
+          <div class="filete"></div>
+          <p>El nazareno va goteando el cirio. Coge cada gota con tu bola de papel albal y hazla crecer.</p>
+          <p>Arrastra el dedo para mover la mano. Cuantas más seguidas, más puntos.</p>
+          <p>Si caen 5 gotas al suelo, se acabó.</p>
+          <div class="selector"><label for="selHermandad">Tu hermandad</label><select id="selHermandad"></select></div>
+          <button id="btnEmpezar">Empezar</button>
+        </div>
+      </div>
+      <div class="capa" id="capaFin">
+        <div class="tarjeta">
+          <h1>¡Qué bola!</h1>
+          <div class="sello" id="finSello" hidden>¡Sello especial!</div>
+          <div class="cojin"><canvas id="cvFin" width="240" height="240"></canvas></div>
+          <p id="finBola"></p>
+          <p class="etiqueta">Puntos</p>
+          <div class="grande" id="finPuntos">0</div>
+          <p id="finMejor"></p>
+          <button id="btnOtra">Otra bola</button>
+          <button id="btnSemana" class="secundario">Tu bola de la semana</button>
+        </div>
+      </div>
+      <div class="capa" id="capaSemana">
+        <div class="tarjeta">
+          <h1>Tu bola de la semana</h1>
+          <div class="cojin"><canvas id="cvSemana" width="240" height="240"></canvas></div>
+          <p id="semanaTexto"></p>
+          <button id="btnSemanaVolver">Volver</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="logica.js"></script>
+  <script src="arte.js"></script>
+  <script src="bola.js"></script>
+</body>
+</html>

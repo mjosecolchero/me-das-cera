@@ -1,0 +1,12 @@
+{
+  "name": "me-das-cera",
+  "version": "3.6.0",
+  "private": true,
+  "description": "¿Me das cera? — minijuego cofrade: coge con tu bola de papel albal la cera que gotean los nazarenos.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
