@@ -194,8 +194,14 @@
 
   // ---------- Bucle ----------
   let ultimo = 0, acumulado = 0, rafId = null, ultimoDibujo = 0;
+  let pausado = false;   // pausa del jugador (botón o Esc): la simulación no avanza
+  const activo = () => sim.estado === 'jugando' && !pausado;
   function bucle(t) {
     rafId = requestAnimationFrame(bucle);
+    if (pausado) {   // escena congelada detrás de la tarjeta; se repinta a ~10 fps y no se acumula tiempo
+      if (t - ultimoDibujo >= 100) { dibujar(); ultimoDibujo = t; }
+      ultimo = 0; acumulado = 0; return;
+    }
     // inicio y fin: la tarjeta tapa la escena; basta con ~10 fps para ahorrar batería
     if (sim.estado !== 'jugando' && t - ultimoDibujo < 100) return;
     if (!ultimo) ultimo = t;
@@ -214,12 +220,12 @@
   let arrastre = null;
   const xLogica = (e) => (e.clientX - cv.getBoundingClientRect().left) / escala - ox;
   cv.addEventListener('pointerdown', (e) => {
-    if (sim.estado !== 'jugando') return;
+    if (!activo()) return;
     cv.setPointerCapture(e.pointerId);
     arrastre = { id: e.pointerId, desfase: sim.mano.x - xLogica(e) };
   });
   cv.addEventListener('pointermove', (e) => {
-    if (sim.estado !== 'jugando') return;
+    if (!activo()) return;
     if (arrastre && arrastre.id === e.pointerId) sim.fijarObjetivo(xLogica(e) + arrastre.desfase);
     else if (e.pointerType === 'mouse') sim.fijarObjetivo(xLogica(e));
   });
@@ -227,10 +233,13 @@
   cv.addEventListener('pointerup', soltar);
   cv.addEventListener('pointercancel', soltar);
   const teclas = {};
-  window.addEventListener('keydown', (e) => { teclas[e.key] = true; });
+  window.addEventListener('keydown', (e) => {
+    teclas[e.key] = true;
+    if (e.key === 'Escape' && sim.estado === 'jugando') { if (pausado) seguir(); else pausar(); }
+  });
   window.addEventListener('keyup', (e) => { teclas[e.key] = false; });
   setInterval(() => {
-    if (sim.estado !== 'jugando') return;
+    if (!activo()) return;
     if (teclas.ArrowLeft) sim.fijarObjetivo(sim.mano.x - 40);
     if (teclas.ArrowRight) sim.fijarObjetivo(sim.mano.x + 40);
   }, 16);
@@ -245,6 +254,7 @@
     // la app manda si trae hermandad en el contexto; si no, la elegida en la tarjeta de inicio
     const herm = ctxApp.hermandad != null ? ctxApp.hermandad : (ctxApp.cofradiaId != null ? ctxApp.cofradiaId : hermandadElegida);
     sim = nuevaSim(semilla, true, { intentoId: ctxApp.intentoId, hermandad: herm });
+    pausado = false; $('capaPausa').classList.remove('visible'); $('btnPausa').hidden = false;
     Arte.efecto('nueva', {});
     $('puntos').textContent = 0; pintarVidas();
     $('capaInicio').classList.remove('visible'); $('capaFin').classList.remove('visible'); $('capaSemana').classList.remove('visible');
@@ -255,7 +265,32 @@
 
   function resumen() { return Object.assign({ juego: ID, version: VERSION }, sim.resumen()); }
 
+  // ---------- Pausa, empezar de nuevo y salir al inicio (2026-12-30) ----------
+  // Las pausas quedan en el registro (como al cambiar de pestaña) para que el servidor las contraste.
+  function pausar() {
+    if (!activo()) return;
+    pausado = true; arrastre = null; sim.registrarPausa(Math.round(performance.now()));
+    $('btnPausa').hidden = true; $('capaPausa').classList.add('visible');
+  }
+  function seguir() {
+    if (!pausado) return;
+    pausado = false; sim.registrarPausa(Math.round(performance.now()));
+    $('capaPausa').classList.remove('visible'); $('btnPausa').hidden = false;
+  }
+  function salir() {   // abandona la partida (no cuenta ni guarda nada) y vuelve a la tarjeta de inicio
+    emitir('abandono', { intentoId: sim.intentoId });
+    pausado = false; sim = nuevaSim(semillaNueva(), false);
+    $('capaPausa').classList.remove('visible'); $('btnPausa').hidden = true;
+    $('puntos').textContent = 0; pintarVidas();
+    $('capaInicio').classList.add('visible');
+  }
+  $('btnPausa').onclick = pausar;
+  $('btnSeguir').onclick = seguir;
+  $('btnReiniciar').onclick = () => { emitir('abandono', { intentoId: sim.intentoId }); empezar(); };
+  $('btnSalir').onclick = salir;
+
   function terminar() {
+    $('btnPausa').hidden = true;
     sonido(sim.motivoFin === 'paso' ? 'llamador' : 'fin');
     Arte.efecto('fin', { motivo: sim.motivoFin });
     const nuevo = sim.puntos > mejorHoy;

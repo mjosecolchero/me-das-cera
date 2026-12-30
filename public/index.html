@@ -129,6 +129,17 @@
       padding: 10px 20px; border-radius: 999px; border: 2px solid #8a6420; box-shadow: 0 4px 0 #8a6420, 0 8px 18px rgba(0,0,0,.45);
       opacity: 0; transition: opacity .08s, transform .12s; white-space: nowrap; font-size: 17px; }
     #aviso.visible { opacity: 1; transform: translateX(-50%) scale(1); }
+
+    /* pausa (2026-12-30): botón redondo arriba a la izquierda, solo mientras se juega */
+    #btnPausa { position: absolute; z-index: 3; top: 10px; left: calc(10px + env(safe-area-inset-left, 0px));
+      width: 44px; height: 44px; min-width: 0; min-height: 0; margin: 0; padding: 0; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      background: rgba(26,15,36,.72); border: 1.5px solid var(--oro); box-shadow: 0 2px 0 rgba(0,0,0,.45); }
+    #btnPausa[hidden] { display: none; }
+    #btnPausa i { display: block; width: 5px; height: 16px; border-radius: 1.5px; background: var(--oro-claro); }
+    #btnPausa:active { transform: translateY(1px); }
+    #btnPausa:focus-visible, button:focus-visible { outline: 2px solid var(--cera); outline-offset: 3px; }
+    #capaPausa .tarjeta button { display: block; margin-left: auto; margin-right: auto; }
   </style>
 </head>
 <body>
@@ -141,6 +152,16 @@
     <div id="lienzo">
       <canvas id="juego"></canvas>
       <div id="aviso"></div>
+      <button id="btnPausa" aria-label="Pausa" hidden><i></i><i></i></button>
+      <div class="capa" id="capaPausa">
+        <div class="tarjeta">
+          <h1>En pausa</h1>
+          <div class="filete"></div>
+          <button id="btnSeguir">Seguir</button>
+          <button id="btnReiniciar" class="secundario">Empezar de nuevo</button>
+          <button id="btnSalir" class="secundario">Salir al inicio</button>
+        </div>
+      </div>
       <div class="capa visible" id="capaInicio">
         <div class="tarjeta">
           <svg class="cirio-icono" viewBox="0 0 26 44" aria-hidden="true">
