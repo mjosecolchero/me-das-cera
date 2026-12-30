@@ -60,10 +60,9 @@
   const tex = document.createElement('canvas');
   tex.width = tex.height = TEX;
   let tx = tex.getContext('2d');
-  // Textura de albal antigua, solo para el trofeo final y la bola de la semana (sin cambios, decisión de Manuel)
-  const texAlbal = document.createElement('canvas');
-  texAlbal.width = texAlbal.height = TEX;
-  function prepararTexAlbal() { const tj = tx; tx = texAlbal.getContext('2d'); texturaAlbalAntigua(); tx = tj; }
+  // Textura de la bola de la semana (se construye con sus capas al abrir la pantalla)
+  const texSem = document.createElement('canvas');
+  texSem.width = texSem.height = TEX;
 
   // (2026-12-30, D3 aprobado por Manuel) Cera granulada: miles de motitas redondas y mate (fotos 09 y 10).
   function eligeColor(cols, R) {
@@ -110,29 +109,6 @@
       tx.beginPath(); tx.moveTo(x - 3, y - 1); tx.lineTo(x, y - 3); tx.lineTo(x + 3, y); tx.lineTo(x, y + 2.5); tx.closePath(); tx.fill(); tx.stroke();
     }
   }
-  function texturaAlbalAntigua() {
-    tx.globalCompositeOperation = 'source-over';
-    tx.fillStyle = '#b8bcc2';
-    tx.fillRect(0, 0, TEX, TEX);
-    for (let i = 0; i < 140; i++) { // facetas de papel arrugado
-      const x = rnd(-20, TEX + 20), y = rnd(-20, TEX + 20), s = rnd(14, 46);
-      const l = Math.round(rnd(140, 245));
-      tx.fillStyle = `rgba(${l},${l + 2},${l + 6},${rnd(0.45, 0.85)})`;
-      tx.beginPath();
-      tx.moveTo(x, y);
-      for (let k = 0; k < 3; k++) tx.lineTo(x + rnd(-s, s), y + rnd(-s, s));
-      tx.closePath(); tx.fill();
-    }
-    for (let i = 0; i < 55; i++) { // pliegues
-      tx.strokeStyle = azar() < 0.5 ? 'rgba(255,255,255,.55)' : 'rgba(60,64,72,.35)';
-      tx.lineWidth = rnd(0.6, 1.6);
-      tx.beginPath();
-      let x = rnd(0, TEX), y = rnd(0, TEX);
-      tx.moveTo(x, y);
-      for (let k = 0; k < 3; k++) { x += rnd(-30, 30); y += rnd(-30, 30); tx.lineTo(x, y); }
-      tx.stroke();
-    }
-  }
 
   // Pinta un pegote de cera en la textura. (px,py) en píxeles de textura,
   // (dx,dy) dirección del "abajo" del mundo vista desde la bola (por donde chorrea).
@@ -147,9 +123,9 @@
   }
 
   // ---------- La bola ----------
-  // Con g0 (giro): la bola de la mano. Sin g0: la bola trofeo de la tarjeta de fin (cortada, con sus capas).
+  // Con g0 (giro): la bola de la mano. Sin g0: la bola trofeo de la tarjeta de fin (vista por fuera, granulada).
   function dibujarBola(c, x, y, r, g0) {
-    if (g0 === undefined) { trofeo(c, x, y); return; }
+    if (g0 === undefined) { trofeo(c, x, y, r); return; }
     c.save();
     c.translate(x, y);
     c.beginPath(); c.arc(0, 0, r, 0, PI2); c.clip();
@@ -158,76 +134,64 @@
     c.restore();
   }
 
-  // Volumen común: luz ámbar del cirio, especular duro, sombra de borde y filo.
-  function sombreadoEsfera(c, r, lx) {
-    let g = c.createRadialGradient(lx * r * 0.45, -r * 0.5, r * 0.04, lx * r * 0.3, -r * 0.35, r * 1.0);
-    g.addColorStop(0, 'rgba(255,226,170,.55)'); g.addColorStop(0.45, 'rgba(255,200,130,.14)'); g.addColorStop(1, 'rgba(255,200,130,0)');
-    c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2);
-    g = c.createRadialGradient(-lx * r * 0.1, r * 0.1, r * 0.5, 0, 0, r);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(14,0,26,.6)');
-    c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2);
-    c.fillStyle = 'rgba(255,255,255,.75)'; // especular duro
-    c.beginPath(); c.ellipse(lx * r * 0.34, -r * 0.46, r * 0.17, r * 0.1, -0.5, 0, PI2); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.18)'; // banda especular
-    c.beginPath(); c.ellipse(lx * r * 0.1, -r * 0.1, r * 0.7, r * 0.06, -0.25, 0, PI2); c.fill();
-    c.strokeStyle = 'rgba(255,190,100,.55)'; c.lineWidth = Math.max(1.2, r * 0.05); // filo de luz del lado del cirio
-    const a0 = lx >= 0 ? -1.9 : -Math.PI + 0.1, a1 = a0 + 1.5;
-    c.beginPath(); c.arc(0, 0, r - c.lineWidth * 0.5, a0, a1); c.stroke();
+  // ---------- Bola de cera vista por fuera: trofeo de fin y bola de la semana (2026-12-30, encargo de Manuel) ----------
+  // Esfera entera, sin cortar: granos de cera mate apilados en relieve (foto 11), con el color tomado de una textura
+  // (la de la partida que acaba de jugarse o la que se construye con las capas de la semana). Luz del cirio arriba a
+  // la izquierda; sombra en el cojín. Dibujo estático: se pinta una sola vez al abrir la tarjeta (sin animación).
+  const LUZ = (() => { const x = -0.42, y = -0.55, z = 0.72, n = Math.hypot(x, y, z); return [x / n, y / n, z / n]; })();
+  function bolaGranulada(c, cx, cy, R, src, semilla) {
+    const A = generador(semilla >>> 0);
+    const px = src.getContext('2d').getImageData(0, 0, TEX, TEX).data;
+    const muestra = (x, y) => { // color de la textura bajo el punto (x, y) del disco
+      const u = clamp(Math.round((x / R * 0.5 + 0.5) * (TEX - 1)), 0, TEX - 1);
+      const v = clamp(Math.round((y / R * 0.5 + 0.5) * (TEX - 1)), 0, TEX - 1);
+      const i = (v * TEX + u) * 4; return [px[i], px[i + 1], px[i + 2]];
+    };
+    c.save(); c.translate(cx, cy);
+    // sombra en el cojín: blanda, desplazada al lado contrario del cirio, más densa bajo el punto de apoyo
+    c.save(); c.translate(R * 0.14, R * 0.97); c.scale(1, 0.2);
+    let g = c.createRadialGradient(0, 0, 0, 0, 0, R * 1.05);
+    g.addColorStop(0, 'rgba(12,5,2,.62)'); g.addColorStop(0.45, 'rgba(12,5,2,.3)'); g.addColorStop(1, 'rgba(12,5,2,0)');
+    c.fillStyle = g; c.fillRect(-R * 1.1, -R * 1.1, R * 2.2, R * 2.2); c.restore();
+    // cuerpo: la textura en el disco, sombreada; hace de «huecos» oscuros entre los granos
+    c.save(); c.beginPath(); c.arc(0, 0, R * 0.99, 0, PI2); c.clip();
+    c.drawImage(src, -R, -R, R * 2, R * 2);
+    g = c.createRadialGradient(LUZ[0] * R * 0.55, LUZ[1] * R * 0.55, 0, 0, 0, R);
+    g.addColorStop(0, 'rgba(40,20,10,.18)'); g.addColorStop(0.6, 'rgba(30,15,8,.42)'); g.addColorStop(1, 'rgba(12,6,3,.85)');
+    c.fillStyle = g; c.fillRect(-R, -R, R * 2, R * 2);
+    c.restore();
+    // granos: repartidos por igual sobre la superficie de la esfera (más apretados hacia el borde, como se ve)
+    const s0 = Math.max(1.7, R * 0.042), N = Math.min(2600, Math.round(2.6 * R * R / (s0 * s0)));
+    const granos = [];
+    for (let i = 0; i < N; i++) {
+      const z = 0.04 + A() * 0.96, rho = Math.sqrt(1 - z * z), a = A() * PI2;
+      const nx = Math.cos(a) * rho, ny = Math.sin(a) * rho;
+      const s = s0 * (0.6 + A() * 0.8) * (A() < 0.07 ? 1.7 : 1);
+      granos.push({ nx, ny, z, a, s, el: 1 + A() * 0.7, rot: A() * Math.PI });
+    }
+    granos.sort((p, q) => p.z - q.z); // los del borde primero; los de delante se apilan encima
+    const forma = (x, y, gr, k) => { // trazado del grano con escorzo hacia el borde de la esfera
+      c.save(); c.translate(x, y); c.rotate(gr.a); c.scale(Math.max(0.28, gr.z), 1); c.rotate(gr.rot);
+      c.beginPath(); c.ellipse(0, 0, gr.s * gr.el * k, gr.s * k, 0, 0, PI2); c.restore();
+    };
+    for (const gr of granos) {
+      const x = gr.nx * R * 0.985, y = gr.ny * R * 0.985, s = gr.s;
+      const lam = Math.max(0, gr.nx * LUZ[0] + gr.ny * LUZ[1] + gr.z * LUZ[2]);
+      const [r0, g0, b0] = muestra(x, y), k = 0.3 + 0.82 * lam;
+      c.fillStyle = 'rgba(18,8,4,.45)'; forma(x + s * 0.34, y + s * 0.42, gr, 1); c.fill();            // sombra propia
+      c.fillStyle = `rgb(${Math.min(255, Math.round(r0 * k * 1.05))},${Math.min(255, Math.round(g0 * k))},${Math.min(255, Math.round(b0 * k * 0.9))})`;
+      forma(x, y, gr, 1); c.fill();                                                                       // el grano
+      c.fillStyle = `rgba(255,238,212,${(0.1 + 0.3 * lam).toFixed(3)})`;                                  // luz mate del cirio
+      forma(x - s * 0.26 * gr.el, y - s * 0.3, gr, 0.45); c.fill();
+    }
+    c.restore();
   }
 
-  // Trofeo final: SIN CAMBIOS por decisión de Manuel (2026-12-30). Usa la textura de albal antigua (texAlbal).
-  function trofeo(c, cx, cy) {
-    const R = 98, n = capas.length;
-    c.save();
-    c.fillStyle = 'rgba(0,0,0,.38)'; // sombra sobre el cojín
-    c.beginPath(); c.ellipse(cx, cy + R * 0.97, R * 0.78, R * 0.11, 0, 0, PI2); c.fill();
-    c.translate(cx, cy);
-    c.beginPath(); c.arc(0, 0, R, 0, PI2); c.clip();
-    if (!n) {
-      c.drawImage(texAlbal, -R, -R, R * 2, R * 2);
-    } else {
-      // radios de dibujo: el núcleo de albal se ve (22 %) y las capas de color pesan más que su grosor real
-      const rb = 0.22, pesos = [];
-      let tot = 0, ant = rBase || 16;
-      for (const L of capas) { const w = Math.max(0.5, L.r - ant) * (1 + 3 * L.f); pesos.push(w); tot += w; ant = L.r; }
-      const rad = []; let acum = rb;
-      for (const w of pesos) { acum += (1 - rb) * w / tot; rad.push(acum); }
-      c.fillStyle = '#b8bcc2'; c.fillRect(-R, -R, R * 2, R * 2);
-      for (let i = n - 1; i >= 0; i--) { // de fuera hacia dentro
-        const L = capas[i];
-        const r1 = R * rad[i];
-        const r0 = i === 0 ? R * rb : R * rad[i - 1];
-        const par = i % 2 ? -0.1 : 0.06;
-        c.fillStyle = L.f >= 0.999 ? L.color : tono(L.blanca, par);
-        c.beginPath(); c.arc(0, 0, r1, 0, PI2); c.fill();
-        if (L.f > 0.001 && L.f < 0.999) { // la parte de color de la capa va por fuera
-          c.fillStyle = L.color;
-          c.beginPath(); c.arc(0, 0, r1, 0, PI2); c.fill();
-          c.fillStyle = tono(L.blanca, par);
-          c.beginPath(); c.arc(0, 0, r0 + (r1 - r0) * (1 - L.f), 0, PI2); c.fill();
-          c.strokeStyle = 'rgba(243,230,200,.7)'; c.lineWidth = 1.2;
-          c.beginPath(); c.arc(0, 0, r0 + (r1 - r0) * (1 - L.f), 0, PI2); c.stroke();
-        }
-        c.strokeStyle = oscuro(L.color) && L.f >= 0.999 ? 'rgba(243,230,200,.85)' : (L.f > 0 ? ORO : 'rgba(90,60,30,.6)');
-        c.lineWidth = L.f > 0 ? 2.2 : 1.6;
-        c.beginPath(); c.arc(0, 0, r1 - 0.8, 0, PI2); c.stroke();
-      }
-      c.save(); // núcleo de albal
-      c.beginPath(); c.arc(0, 0, R * rb, 0, PI2); c.clip();
-      c.drawImage(texAlbal, -R * rb, -R * rb, R * rb * 2, R * rb * 2);
-      c.restore();
-      c.strokeStyle = 'rgba(60,64,72,.8)'; c.lineWidth = 1.6;
-      c.beginPath(); c.arc(0, 0, R * rb, 0, PI2); c.stroke();
-    }
-    sombreadoEsfera(c, R, -0.4);
-    c.restore();
-    c.save(); // marco de oro del trofeo
-    c.translate(cx, cy);
-    c.strokeStyle = '#d4a64a'; c.lineWidth = 3;
-    c.beginPath(); c.arc(0, 0, R + 1, 0, PI2); c.stroke();
-    c.strokeStyle = 'rgba(255,240,200,.7)'; c.lineWidth = 1;
-    c.beginPath(); c.arc(0, 0, R - 2, 0, PI2); c.stroke();
-    c.restore();
+  // Trofeo de la tarjeta de fin: la bola de ESA partida (misma textura que se ha ido manchando al jugar).
+  // r llega de bola.js (crece con la bola); con pocas gotas, bola pequeña y casi blanca-gris.
+  function trofeo(c, cx, cy, r) {
+    const R = clamp(r || 60, 38, 92);
+    bolaGranulada(c, cx, cy + (92 - R) * 0.45, R, tex, 0x7b01 + Math.round(R));
   }
 
 
@@ -1355,49 +1319,33 @@
     manosCuenco(c, x, yb, r, hs, yFondo, 'delante', e.W);
   }
 
-  // Bola de la semana en sección (canvas 240x240 limpio): núcleo de albal arrugado y capas de fuera a dentro.
-  // datos = { capas:[{tipo,hermandad,color,n,rInterior,rExterior}], nucleo:{r,color}, rTotal, cm, partidas, inicio, diasRestantes }
-  // Bola de la semana: SIN CAMBIOS por decisión de Manuel (2026-12-30). Usa la textura de albal antigua (texAlbal).
-  function dibujarBolaSemana(c, datos) {
-    const cx = 120, cy = 104, R = 90, capasD = (datos && datos.capas) || [];
-    c.save();
-    c.fillStyle = 'rgba(0,0,0,.35)';
-    c.beginPath(); c.ellipse(cx, cy + R * 0.97, R * 0.78, R * 0.1, 0, 0, PI2); c.fill();
-    c.translate(cx, cy);
-    c.beginPath(); c.arc(0, 0, R, 0, PI2); c.clip();
-    if (!capasD.length) {
-      c.drawImage(texAlbal, -R, -R, R * 2, R * 2);
-    } else {
-      const rn = datos.nucleo ? datos.nucleo.r : 16, rt = Math.max(datos.rTotal, rn + 1);
-      const core = clamp(rn / rt, 0.2, 0.34);                  // el albal siempre se ve
-      const minG = 0.045;                                       // grosor mínimo visible de cada capa
-      const pesos = capasD.map((l) => Math.max((l.rExterior - l.rInterior) / rt, minG) * (l.tipo === 'color' ? 1.35 : 1));
-      const tot = pesos.reduce((s, v) => s + v, 0);
-      const rad = []; let acum = core;
-      for (const w of pesos) { acum += (1 - core) * w / tot; rad.push(acum); }
-      c.fillStyle = '#b8bcc2'; c.fillRect(-R, -R, R * 2, R * 2);
-      for (let i = capasD.length - 1; i >= 0; i--) {
-        const l = capasD[i], r1 = R * rad[i], r0 = R * (i ? rad[i - 1] : core);
-        const osc = oscuro(l.color), color = l.tipo === 'color';
-        let g = c.createRadialGradient(0, 0, r0, 0, 0, r1);   // cera translúcida: más clara por dentro
-        g.addColorStop(0, osc ? tono(l.color, 0.12) : tono(l.color, 0.1)); g.addColorStop(1, osc ? tono(l.color, -0.1) : tono(l.color, -0.12));
-        c.fillStyle = g; c.beginPath(); c.arc(0, 0, r1, 0, PI2); c.fill();
-        c.strokeStyle = 'rgba(40,20,10,.55)'; c.lineWidth = 1.2;       // borde fino
-        c.beginPath(); c.arc(0, 0, r1 - 0.6, 0, PI2); c.stroke();
-        c.strokeStyle = osc ? 'rgba(243,230,200,.95)' : 'rgba(255,255,255,.7)'; c.lineWidth = color ? 2 : 1.1; // cresta de luz
-        c.beginPath(); c.arc(0, 0, r1 - 2.2, 0, PI2); c.stroke();
-        if (color) { c.strokeStyle = 'rgba(242,212,138,.9)'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, r1 - 0.2, 0, PI2); c.stroke(); }
+  // Textura de la bola de la semana: base de cera blanca-gris (como la de la partida) y, por cada capa, racimos de
+  // granos de su color en proporción a sus gotas (las de fuera se pintan encima). Azar propio y fijo: misma imagen
+  // cada vez que se abre con los mismos datos.
+  function texturaSemana(capasD) {
+    const t = texSem.getContext('2d'), A = generador(0x5e3a + capasD.length * 977);
+    t.globalCompositeOperation = 'source-over';
+    t.globalAlpha = 1; t.fillStyle = '#cdc8c0'; t.fillRect(0, 0, TEX, TEX);
+    t.globalAlpha = 0.85; motas(t, TEX / 2, TEX / 2, TEX * 0.72, CERA_INICIO, 5200, 1.7, A);
+    let tot = 0; for (const l of capasD) tot += Math.max(1, l.n || 1);
+    t.globalAlpha = 0.9;
+    for (const l of capasD) {
+      const pal = variantesCera(l.color || '#f3e6c8'), k = Math.max(2, Math.round(110 * Math.max(1, l.n || 1) / tot));
+      for (let j = 0; j < k; j++) {
+        const x = A() * TEX, y = A() * TEX, rad = 8 + A() * 12;
+        motas(t, x, y, rad, pal, Math.round(rad * rad * 1.1), 1.5, A);
       }
-      c.save(); c.beginPath(); c.arc(0, 0, R * core, 0, PI2); c.clip();
-      c.drawImage(texAlbal, -R * core, -R * core, R * core * 2, R * core * 2); c.restore();
-      c.strokeStyle = 'rgba(60,64,72,.9)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, R * core, 0, PI2); c.stroke();
     }
-    sombreadoEsfera(c, R, -0.4);
-    c.restore();
-    c.save(); c.translate(cx, cy);
-    c.strokeStyle = '#d4a64a'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, R + 1, 0, PI2); c.stroke();
-    c.strokeStyle = 'rgba(255,240,200,.7)'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, R - 2, 0, PI2); c.stroke();
-    c.restore();
+    t.globalAlpha = 1;
+    return texSem;
+  }
+
+  // Bola de la semana (canvas 240x240 limpio): la bola acumulada vista por fuera, misma técnica que el trofeo.
+  // datos = { capas:[{tipo,hermandad,color,n,rInterior,rExterior}], nucleo:{r,color}, rTotal, cm, partidas, inicio, diasRestantes }
+  function dibujarBolaSemana(c, datos) {
+    const capasD = (datos && datos.capas) || [];
+    if (!capasD.length) bolaGranulada(c, 120, 138, 42, texturaSemana([]), 0x5e3a);   // aún sin capas: bolita de albal
+    else bolaGranulada(c, 120, 100, 88, texturaSemana(capasD), 0x5e3b + capasD.length);
     if (!capasD.length) { // estado vacío
       c.save(); rr(c, 14, 202, 212, 34, 10); c.fillStyle = 'rgba(26,15,36,.9)'; c.fill();
       c.strokeStyle = '#d4a64a'; c.lineWidth = 1.2; c.stroke();
@@ -1408,7 +1356,7 @@
   }
 
   // Arranque: textura y regueros iniciales (pantalla de inicio)
-  texturaAlbal(); prepararTexAlbal();
+  texturaAlbal();
 
   window.Arte = { dibujar, efecto, paso, dibujarBola, dibujarBolaSemana };
 })();
