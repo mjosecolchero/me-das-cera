@@ -46,9 +46,10 @@
       tipos: {
         aligerar: { aviso: '¡El diputado pide aligerar!', avisoFin: 'Vuelve el paso', seg: 8,   /* 8 s: decisión de Manuel (2026-12-30) */
                     cirio: 1.35, intervalo: 0.85, intervaloMin: 0.45, forma: 0.9, gravedad: 1.1 },
-        viento:   { aviso: '¡Racha de viento!', avisoFin: null, seg: 10, fuerza: 250,   /* 10 s: decisión de Manuel (2026-12-30) */   // fuerza = PICO en px/s² (v3.5)
-                    // ráfagas: [fracción del evento, factor 0..1] con tramos lineales; empieza suave, dos golpes fuertes, se calma
-                    rafagas: [[0, 0.1], [0.2, 0.3], [0.32, 1], [0.42, 0.2], [0.62, 0.25], [0.72, 1], [0.82, 0.15], [1, 0]] },   // fuerza en px/s²
+        viento:   { aviso: '¡Racha de viento!', avisoFin: null, seg: 10, fuerza: 320,   /* 10 s: decisión de Manuel (2026-12-30) */   // fuerza = PICO en px/s² (v3.5; 250 -> 320 más difícil, 2026-12-30)
+                    // ráfagas: [fracción del evento, factor 0..1] con tramos lineales; empieza suave, dos golpes fuertes y
+                    // un tercero que dura hasta el final: se corta de golpe en lo más fuerte (Manuel, 2026-12-30)
+                    rafagas: [[0, 0.1], [0.2, 0.3], [0.32, 1], [0.42, 0.2], [0.62, 0.25], [0.72, 1], [0.8, 0.3], [0.88, 0.35], [0.95, 1], [1, 1]] },   // fuerza en px/s²
       },
     },
   };
