@@ -76,6 +76,7 @@
   function sonido(tipo) {
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();   // iPhone: tras bloquear pantalla o cambiar de app
       const t = audio.currentTime;
       const nota = (f1, f2, dur, vol, forma = 'sine', ini = 0) => {
         const o = audio.createOscillator(), g = audio.createGain();
@@ -214,7 +215,19 @@
     if (sim.estado === 'jugando') sim.registrarPausa(Math.round(performance.now()));
     if (document.hidden) { cancelAnimationFrame(rafId); rafId = null; }
     else if (!rafId) { ultimo = 0; rafId = requestAnimationFrame(bucle); }
+    // iPhone: al volver, reactivar el sonido (Safari lo suspende al bloquear o cambiar de app)
+    if (!document.hidden && audio && audio.state === 'suspended') { try { audio.resume(); } catch {} }
   });
+  // iPhone: cualquier toque vuelve a desbloquear el sonido si Safari lo había suspendido
+  document.addEventListener('pointerdown', () => { if (audio && audio.state === 'suspended') { try { audio.resume(); } catch {} } }, true);
+  // iPhone: deslizar desde el borde de la pantalla hace «atrás» en Safari y se perdía la partida.
+  // Margen muerto de 20 px a cada lado mientras se juega (sin bloquear botones ni el selector).
+  document.addEventListener('touchstart', (e) => {
+    if (sim.estado !== 'jugando' || !e.touches || !e.touches.length) return;
+    if (e.target && e.target.closest && e.target.closest('button, select, a, input')) return;
+    const x = e.touches[0].clientX;
+    if (x < 20 || x > window.innerWidth - 20) e.preventDefault();
+  }, { passive: false });
 
   // ---------- Control: arrastrar el dedo (relativo) o teclado ----------
   let arrastre = null;
