@@ -22,9 +22,11 @@
     probChorreon: 0.1,
     // ---- M2: cortejo (segundos de simulación; se convierten a pasos enteros al crear) ----
     segIntro: 6,            // cruz de guía: sin gotas, cartel y llamador
-    segTramo: 15,           // duración de cada tramo (10 tramos = 150 s; total con intro = 156 s)
+    segTramo: 15,           // duración de cada tramo (7 tramos = 105 s; total con intro = 111 s)
     segCierre: 2.5,         // últimos segundos sin gotas nuevas: las del aire caen antes de que llegue el paso
-    nivelPorTramo: 0.8,   // dificultad escalonada: nivel = indice de tramo * esto (v1 saturaba en nivel ~6,8)
+    nivelPorTramo: 1.1,   // dificultad escalonada: nivel = indice de tramo * esto (v1 saturaba en nivel ~6,8)
+                          // 2027-01-02: 0,8 -> 1,1 al pasar de 10 a 7 tramos; Manuel pidió «un poco más de dificultad».
+                          // Bot de reacción 0,6 s (300 partidas): llega al paso 57 % (antes 64 %), sello 24 % (antes 35 %).
     respiroTramo: 1.2,      // s mínimos hasta la primera gota de cada tramo nuevo
     // ---- M3: cera de color (licencia de juego; configurable) ----
     fraccionColor: { semicontera: 0.25, contera: 0.6, escolta: 1 },
@@ -59,15 +61,16 @@
   const CERA_BLANCA = '#f3e6c8';
 
   // Hermandades (datos; ampliables por Manuel). `tramos` = nº de tramos del cortejo de Cristo; los 3 últimos
-  // son semicontera, contera y escolta y el resto, blancos. Sin escudos ni imágenes titulares.
+  // son semicontera, contera y escolta y el resto, blancos. Decisión de Manuel (2027-01-02): como hay muchas
+  // hermandades, todas van con 7 (Tramo 1-4 + Semicontera, Contera, Escolta). Sin escudos ni imágenes titulares.
   const HERMANDADES = {
     cachorro: {
-      id: 'cachorro', nombre: 'Hermandad del Cachorro', tramos: 10,   // 10 tramos de Cristo = 7 blancos + 3 (validado)
+      id: 'cachorro', nombre: 'Hermandad del Cachorro', tramos: 7,   // 4 blancos + semicontera, contera y escolta (Manuel, 2027-01-02: igual para todas)
       tunica: '#17141c', capa: '#f1ece2', cingulo: '#f1ece2', color: '#17141c',   // blanco y negro (validado por Manuel)
     },
     // POR CONFIRMAR CON MANUEL (no activas; descomentar solo con colores y nº de tramos validados):
-    // macarena: { id: 'macarena', nombre: 'Hermandad de la Macarena', tramos: 10, tunica: ?, capa: ?, cingulo: ?, color: ? },
-    // granpoder: { id: 'granpoder', nombre: 'Hermandad del Gran Poder', tramos: 10, tunica: ?, capa: ?, cingulo: ?, color: ? },
+    // macarena: { id: 'macarena', nombre: 'Hermandad de la Macarena', tramos: 7, tunica: ?, capa: ?, cingulo: ?, color: ? },
+    // granpoder: { id: 'granpoder', nombre: 'Hermandad del Gran Poder', tramos: 7, tunica: ?, capa: ?, cingulo: ?, color: ? },
   };
   const HERMANDAD_DEFECTO = 'cachorro';
 
